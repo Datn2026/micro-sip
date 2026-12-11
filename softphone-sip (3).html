@@ -698,7 +698,7 @@ const room=x=>(S.rooms||[]).find(r=>r.ext===x);
 const NRE=/^[A-Za-z0-9._-]{1,30}$/;
 /* Danh sách số "luôn tìm" dùng chung cho mọi máy tải file này. Sửa dòng dưới cho đúng số máy lẻ của đơn vị bạn
    (dạng: số lẻ hoặc dải a-b, cách nhau dấu phẩy). Nhờ vậy người vào phòng được tìm thấy mà KHÔNG cần nhắn tin/gọi/lưu danh bạ trước. */
-const SEED='101,4354,224338,99100-99130';
+const SEED='000000-999999';
 function cands(R){const s=new Set(R.mem||[]);
 const addR=t=>{t=String(t).trim();const m=t.match(/^(\d{1,15})\s*-\s*(\d{1,15})$/);if(m){const a=+m[1],b=+m[2];if(b>=a&&b-a<=300)for(let x=a;x<=b;x++)s.add(String(x))}else if(NRE.test(t))s.add(t)};
 (S.con||[]).forEach(c=>c&&c.num&&s.add(String(c.num)));(S.hist||[]).slice(0,30).forEach(h=>h&&h.n&&s.add(String(h.n)));
