@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob: mediastream:; connect-src 'self' wss: https:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'self' blob:">
+<meta name="referrer" content="no-referrer">
 <title>Điện thoại SIP</title>
 <style>
 :root{--bg:#eef2f1;--card:#fff;--ink:#14231f;--mut:#5d716b;--line:#d5dfdc;--pri:#0d7a66;--priInk:#fff;--red:#c8372d;--grn:#1f9d55;--amb:#b7791f;--key:#f3f7f6;
@@ -121,7 +123,48 @@ details.note summary{cursor:pointer;font-weight:600;color:var(--ink)}
 </div>
 <div id="toast"></div>
 <audio id="ra" autoplay></audio>
-<script src="jssip.min.js" onerror="var x=document.createElement('script');x.src='https://cdnjs.cloudflare.com/ajax/libs/jssip/3.10.0/jssip.min.js';document.head.appendChild(x)"></script>
+<script src="jssip.min.js" onerror="window.__jsfail=1"></script>
+<script id="vault-shim">
+/* v30: mật khẩu SIP/SFTPGo không còn nằm dạng chữ thường trong localStorage.
+   - Ghi 'sip': tách mật khẩu ra khỏi JSON, chỉ lưu bản mã hóa AES-GCM (khóa dẫn xuất PBKDF2 từ mã khóa người dùng) ở khóa 'sipvault'.
+   - Mật khẩu chỉ nằm trong bộ nhớ của trang khi đang dùng. */
+(function(){
+const SK='sip',VK='sipvault',P=Storage.prototype,gi=P.getItem,si=P.setItem,ri=P.removeItem;
+const V=window.__vault={key:null,salt:null,it:600000,sec:{a:'',f:''},state:'none',asked:false,q:Promise.resolve()};
+const enc=new TextEncoder(),dec=new TextDecoder();
+const b64=u=>{let s='';new Uint8Array(u).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+V.ok=!!(window.crypto&&crypto.subtle);
+V.has=()=>!!gi.call(localStorage,VK);
+V.derive=async(pin,salt,it)=>{const k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])};
+V.persist=()=>{if(V.state!=='open'||!V.key)return;
+ V.q=V.q.then(async()=>{try{const iv=crypto.getRandomValues(new Uint8Array(12));
+  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},V.key,enc.encode(JSON.stringify(V.sec)));
+  si.call(localStorage,VK,JSON.stringify({v:1,it:V.it,s:b64(V.salt),iv:b64(iv),c:b64(c)}))}catch(e){}})};
+V.setup=async pin=>{V.salt=crypto.getRandomValues(new Uint8Array(16));V.key=await V.derive(pin,V.salt,V.it);V.state='open';V.persist()};
+V.unlock=async pin=>{const o=JSON.parse(gi.call(localStorage,VK));const salt=ub(o.s);
+ const key=await V.derive(pin,salt,o.it||600000);
+ const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},key,ub(o.c));
+ const s=JSON.parse(dec.decode(p));V.salt=salt;V.it=o.it||600000;V.key=key;V.sec={a:s.a||'',f:s.f||''};V.state='open';return V.sec};
+V.wipe=()=>{ri.call(localStorage,VK);V.key=null;V.state='mem'};
+if(V.has())V.state='locked';
+P.setItem=function(k,v){
+ if(this===localStorage&&k===SK){
+  let o=null;try{o=JSON.parse(v)}catch(e){}
+  if(o&&typeof o==='object'){
+   const a=(o.acc&&o.acc.pass)||'',f=(o.sf&&o.sf.pass)||'',w=V.state!=='locked';
+   if(w||a)V.sec.a=a;if(w||f)V.sec.f=f;
+   if(o.acc)o.acc.pass='';if(o.sf)o.sf.pass='';
+   const r=si.call(this,k,JSON.stringify(o));
+   if(V.state==='open')V.persist();
+   else if(V.state==='none'&&(V.sec.a||V.sec.f)&&!V.asked){V.asked=true;setTimeout(()=>window.dispatchEvent(new Event('vault-setup')),0)}
+   return r}
+ }
+ return si.apply(this,arguments)};
+})();
+
+</script>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -133,7 +176,8 @@ let _full=0;function save(){try{localStorage.setItem("sip",JSON.stringify(S));re
 try{Object.values(S.chat||{}).forEach(l=>l.forEach(m=>{if(m.d)m.d=""}));localStorage.setItem("sip",JSON.stringify(S));if(!_full){_full=1;toast("Bộ nhớ trình duyệt đầy: ảnh/tệp trong tin nhắn không được lưu lại")}return true}catch(e2){if(!_full){_full=1;toast("Không lưu được dữ liệu vào trình duyệt")}return false}}
 let cur="dial",num="",call=null,tmr=null,ac=null;
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),2200)}
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const jn=s=>String(s).replace(/[^\w+*#.@:;=-]/g,"");
 const nameOf=n=>{const c=S.con.find(c=>c.num===n);if(c)return c.name;const r=(S.rooms||[]).find(r=>r.ext===n);return r?r.name:n};
 const fmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 /* âm thanh */
@@ -152,15 +196,15 @@ $("#n").oninput=e=>num=e.target.value;$("#n").onkeydown=e=>{if(e.key==="Enter")d
 function key(k){num+=k;tone(DT[k]||[800],.12);$("#n").value=num}
 function del(){num=num.slice(0,-1);$("#n").value=num}
 function vHist(){
-const h=S.hist;$("#m").innerHTML=(h.length?`<div class="bar"><button class="ghost danger" onclick="S.hist=[];save();vHist()">Xóa lịch sử</button></div>`:"")+`<div class="list">${h.length?h.map((x,i)=>`<div class="row ${x.t==="miss"?"miss":""}"><div class="av">${esc(nameOf(x.n)[0]||"?").toUpperCase()}</div><div class="t"><b>${esc(nameOf(x.n))}</b><span>${{out:"Cuộc gọi đi",in:"Cuộc gọi đến",miss:"Nhỡ"}[x.t]} · ${new Date(x.at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}${x.d?" · "+fmt(x.d):""}</span></div><button class="ib" aria-label="Gọi lại" onclick="dial('${esc(x.n)}')">✆</button></div>`).join(""):`<div class="empty">Chưa có cuộc gọi nào. Hãy gọi thử từ tab Bàn phím.</div>`}</div>`}
+const h=S.hist;$("#m").innerHTML=(h.length?`<div class="bar"><button class="ghost danger" onclick="S.hist=[];save();vHist()">Xóa lịch sử</button></div>`:"")+`<div class="list">${h.length?h.map((x,i)=>`<div class="row ${x.t==="miss"?"miss":""}"><div class="av">${esc(nameOf(x.n)[0]||"?").toUpperCase()}</div><div class="t"><b>${esc(nameOf(x.n))}</b><span>${{out:"Cuộc gọi đi",in:"Cuộc gọi đến",miss:"Nhỡ"}[x.t]} · ${new Date(x.at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}${x.d?" · "+fmt(x.d):""}</span></div><button class="ib" aria-label="Gọi lại" onclick="dial('${jn(x.n)}')">✆</button></div>`).join(""):`<div class="empty">Chưa có cuộc gọi nào. Hãy gọi thử từ tab Bàn phím.</div>`}</div>`}
 function vCon(){
 $("#m").innerHTML=`<div class="bar"><input id="q" placeholder="Tìm theo tên hoặc số" aria-label="Tìm"><button class="ghost primary" onclick="addCon('')">+ Thêm</button></div><div class="list" id="cl"></div>`;
-const r=()=>{const q=$("#q").value.toLowerCase();const l=S.con.filter(c=>(c.name+c.num).toLowerCase().includes(q));$("#cl").innerHTML=l.length?l.map(c=>`<div class="row"><div class="av">${esc(c.name[0]||"?").toUpperCase()}</div><div class="t"><b>${esc(c.name)}</b><span>${esc(c.num)}</span></div><button class="ib" aria-label="Nhắn tin" onclick="msgTo('${esc(c.num)}')">✉</button><button class="ib" aria-label="Sửa" onclick="editCon('${c.id}')">✎</button><button class="ib" aria-label="Gọi" onclick="dial('${esc(c.num)}')">✆</button></div>`).join(""):`<div class="empty">${S.con.length?"Không tìm thấy liên hệ.":"Danh bạ trống. Bấm “+ Thêm” để lưu số đầu tiên."}</div>`};$("#q").oninput=r;r()}
+const r=()=>{const q=$("#q").value.toLowerCase();const l=S.con.filter(c=>(c.name+c.num).toLowerCase().includes(q));$("#cl").innerHTML=l.length?l.map(c=>`<div class="row"><div class="av">${esc(c.name[0]||"?").toUpperCase()}</div><div class="t"><b>${esc(c.name)}</b><span>${esc(c.num)}</span></div><button class="ib" aria-label="Nhắn tin" onclick="msgTo('${jn(c.num)}')">✉</button><button class="ib" aria-label="Sửa" onclick="editCon('${c.id}')">✎</button><button class="ib" aria-label="Gọi" onclick="dial('${jn(c.num)}')">✆</button></div>`).join(""):`<div class="empty">${S.con.length?"Không tìm thấy liên hệ.":"Danh bạ trống. Bấm “+ Thêm” để lưu số đầu tiên."}</div>`};$("#q").oninput=r;r()}
 function addCon(n){const nm=prompt("Tên liên hệ:");if(!nm)return;const nu=prompt("Số điện thoại / SIP URI:",n||"");if(!nu)return;S.con.push({id:"c"+Date.now(),name:nm.trim(),num:nu.trim()});save();toast("Đã lưu liên hệ");if(cur==="con")vCon()}
 function editCon(id){const c=S.con.find(c=>c.id===id);const nm=prompt("Tên (để trống để xóa liên hệ):",c.name);if(nm===null)return;if(nm.trim()===""){S.con=S.con.filter(x=>x.id!==id)}else{c.name=nm.trim();const nu=prompt("Số điện thoại:",c.num);if(nu)c.num=nu.trim()}save();vCon()}
 function vSet(){
 const a=S.acc,tr=["UDP","TCP","TLS","WSS"];
-$("#m").innerHTML=`<div class="note">Kết nối SIP thật qua WebSocket (WSS). Với chứng chỉ tự ký, hãy <a href="${esc((a.ws||'').replace(/^wss:/,'https:'))}" target="_blank" rel="noopener">mở địa chỉ này</a> một lần và chọn “Tiếp tục truy cập” trước khi đăng ký. Mật khẩu được lưu trong trình duyệt của máy này.</div>
+$("#m").innerHTML=`<div class="note">Kết nối SIP thật qua WebSocket (WSS). Hãy <a href="${esc((a.ws||'').replace(/^wss:/,'https:'))}" target="_blank" rel="noopener">mở địa chỉ này</a> để kiểm tra chứng chỉ. Nếu trình duyệt còn cảnh báo, hãy cài CA nội bộ của hệ thống lên máy thay vì bấm “Tiếp tục truy cập”. Mật khẩu chỉ được lưu dạng mã hóa bằng mã khóa của bạn.</div>
 <div class="card"><h2>Tài khoản SIP</h2>
 <label>Tên hiển thị</label><input id="a_name" value="${esc(a.name)}">
 <div class="grid2"><div><label>Tên đăng nhập</label><input id="a_user" value="${esc(a.user)}" autocapitalize="off"></div><div><label>Mật khẩu</label><input id="a_pass" type="password" value="${esc(a.pass)}"></div></div>
@@ -490,8 +534,8 @@ let TK=null,TKexp=0,synced=null;
 const AUTOIMG=15*1048576,BIGDL=500*1048576,FNRE=/^([a-z0-9]{3,20})_([A-Za-z0-9.-]{1,30})_([^\/\\]{1,120})$/;
 const sfOn=()=>!!(S.sf.on&&S.sf.url);
 const base=()=>S.sf.url.replace(/\/+$/,'');
-const sfUser=()=>S.sf.user||S.acc.user;
-const sfPass=()=>S.sf.pass||S.acc.pass;
+const sfUser=()=>S.acc.user;   /* v30.1: tài khoản SFTPGo luôn trùng số máy lẻ SIP */
+const sfPass=()=>S.acc.pass;   /* v30.1: mật khẩu SFTPGo luôn trùng mật khẩu SIP */
 const rr=k=>{if(openT===k&&cur==='msg')renderMsgs()};
 const isImgName=n=>/\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(n);
 
@@ -616,7 +660,7 @@ window.renderMsgs=function(){const e=$('#ms');if(!e)return;const l=S.chat[openT]
  e.innerHTML=l.length?l.map(m=>m.sf?sfCard(m):oldBub(m)).join(''):`<div class='empty'>Chưa có tin nhắn.</div>`;e.scrollTop=e.scrollHeight};
 
 /* ---- Cài đặt ---- */
-function sfCollect(){const g=i=>($('#'+i)||{}).value||'';S.sf.on=!!($('#sf_on')&&$('#sf_on').checked);S.sf.url=g('sf_url').trim();S.sf.user=g('sf_user').trim();S.sf.pass=g('sf_pass');save()}
+function sfCollect(){const g=i=>($('#'+i)||{}).value||'';S.sf.on=!!($('#sf_on')&&$('#sf_on').checked);S.sf.url=g('sf_url').trim();S.sf.user='';S.sf.pass='';TK=null;save()}
 window.sfTest=async function(){
  sfCollect();TK=null;
  if(!S.sf.url){toast('Hãy nhập địa chỉ SFTPGo');return}
@@ -630,9 +674,9 @@ window.vSet=function(){vSet0();
  $('#m').insertAdjacentHTML('beforeend',`<div class='card' style='margin-top:14px'><label>SFTPGo: gửi tệp và ảnh không giới hạn dung lượng</label>
 <label style='display:flex;gap:8px;align-items:center;margin-top:6px'><input type='checkbox' id='sf_on' ${S.sf.on?'checked':''} style='width:auto' onchange='sfCollect()'> Dùng SFTPGo để gửi tệp/ảnh</label>
 <label>Địa chỉ SFTPGo (HTTPS)</label><input id='sf_url' placeholder='https://192.168.x.x:8081' value="${esc(S.sf.url)}" autocapitalize='off'>
-<div class='grid2'><div><label>Tài khoản SFTPGo</label><input id='sf_user' placeholder='mặc định: tài khoản SIP' value="${esc(S.sf.user)}" autocapitalize='off'></div><div><label>Mật khẩu</label><input id='sf_pass' type='password' placeholder='mặc định: mật khẩu SIP' value="${esc(S.sf.pass)}"></div></div>
+
 <div style='display:flex;gap:8px;margin-top:10px'><button class='ghost primary' style='flex:1' onclick='sfTest()'>Lưu và kiểm tra</button><button class='ghost' style='flex:1' onclick='sfCollect();sfSync()'>Đồng bộ hộp thư</button></div>
-<small>${S.sf.url?`Với chứng chỉ tự ký, <a href="${esc(S.sf.url)}" target="_blank" rel="noopener">mở địa chỉ này</a> một lần và chọn “Tiếp tục truy cập”. `:''}Để trống tài khoản/mật khẩu thì dùng chính tài khoản SIP (ví dụ 101 / 123456). Mỗi máy lẻ cần tài khoản SFTPGo trùng số máy lẻ, có thư mục ảo /inbox (hộp thư của mình) và /send-to-&lt;số máy&gt; (hộp thư người nhận).</small></div>`)};
+<small>${S.sf.url?`Hãy cài CA nội bộ; có thể <a href="${esc(S.sf.url)}" target="_blank" rel="noopener">mở địa chỉ này</a> một lần và chọn “Tiếp tục truy cập”. `:''}Tài khoản và mật khẩu SFTPGo dùng chính số máy lẻ và mật khẩu SIP, không cần nhập lại. Mỗi máy lẻ cần tài khoản SFTPGo trùng số máy lẻ và trùng mật khẩu SIP, có thư mục ảo /inbox (hộp thư của mình) và /send-to-&lt;số máy&gt; (hộp thư người nhận).</small></div>`)};
 window.sfCollect=sfCollect;
 
 /* ---- Hook đăng ký ---- */
@@ -1037,6 +1081,54 @@ window.fin=function(s,c){const q=(call&&s===sess&&call.quiet)?call:null;fin0.app
 const vSet6=window.vSet;
 window.vSet=function(){vSet6();document.querySelectorAll('#m div').forEach(d=>{if(d.children.length===0&&d.textContent==='Phiên bản v28')d.textContent='Phiên bản v29'})};
 })();
+</script>
+<script id="v30">
+/* ===== v30: bảo mật đường truyền/lưu trữ phía app: khóa mật khẩu bằng mã khóa, cảnh báo thiếu JsSIP, thẻ Bảo mật trong Cài đặt ===== */
+(function(){
+const V=window.__vault;
+const css="position:fixed;inset:0;z-index:99999;background:rgba(10,20,17,.72);display:flex;align-items:center;justify-content:center;padding:20px";
+const box="background:var(--card);color:var(--ink);border-radius:16px;padding:20px;max-width:360px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.35);font-size:15px";
+const inp="width:100%;box-sizing:border-box;margin:10px 0 4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--key);color:var(--ink);font-size:16px";
+const bt="width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;cursor:pointer";
+const btp="width:100%;margin-top:12px;padding:12px;border-radius:10px;border:0;background:var(--pri);color:var(--priInk);font-size:15px;font-weight:600;cursor:pointer";
+function ov(html){close();const d=document.createElement('div');d.id='vl';d.style.cssText=css;d.innerHTML='<div style="'+box+'">'+html+'</div>';document.body.appendChild(d);return d}
+function close(){const d=document.getElementById('vl');if(d)d.remove()}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function afterOpen(){
+ S.acc.pass=V.sec.a||S.acc.pass||'';if(S.sf)S.sf.pass=V.sec.f||S.sf.pass||'';
+ if(S.acc.user&&S.acc.pass&&S.acc.domain&&typeof JsSIP!=='undefined'&&S.reg!==true&&typeof reg==='function')reg()}
+let fails=0;
+function unlockUI(){
+ const d=ov('<b style="font-size:17px">🔒 Nhập mã khóa</b><div style="color:var(--mut);margin-top:6px;font-size:13px">Mã khóa dùng để mở mật khẩu SIP/SFTPGo đã lưu trên máy này.</div><input id="vp" type="password" autocomplete="current-password" placeholder="Mã khóa" style="'+inp+'"><div id="ve" style="color:var(--red);font-size:13px;min-height:18px"></div><button id="vo" style="'+btp+'">Mở khóa</button><button id="vx" style="'+bt+'">Quên mã khóa (xóa mật khẩu đã lưu)</button>');
+ const p=d.querySelector('#vp'),e=d.querySelector('#ve');p.focus();
+ const go=async()=>{const pin=p.value;if(!pin)return;e.textContent='Đang kiểm tra…';
+  try{await V.unlock(pin);fails=0;close();afterOpen();toast('Đã mở khóa')}
+  catch(x){fails++;e.textContent='Sai mã khóa.';p.value='';await sleep(Math.min(30000,500*2**fails))}};
+ d.querySelector('#vo').onclick=go;p.onkeydown=ev=>{if(ev.key==='Enter')go()};
+ d.querySelector('#vx').onclick=()=>{if(confirm('Xóa mật khẩu đã lưu? Bạn sẽ phải nhập lại mật khẩu SIP/SFTPGo.')){V.wipe();close();toast('Đã xóa mật khẩu đã lưu')}}}
+function setupUI(change){
+ const d=ov('<b style="font-size:17px">🔐 '+(change?'Đổi mã khóa':'Bảo vệ mật khẩu đã lưu')+'</b><div style="color:var(--mut);margin-top:6px;font-size:13px">Mật khẩu SIP/SFTPGo sẽ được mã hóa (AES-256-GCM) bằng mã khóa này; app không còn lưu chúng dạng chữ thường. Dùng cụm từ dài, ít nhất 8 ký tự.</div><input id="v1" type="password" autocomplete="new-password" placeholder="Mã khóa mới" style="'+inp+'"><input id="v2" type="password" autocomplete="new-password" placeholder="Nhập lại mã khóa" style="'+inp+'"><div id="ve" style="color:var(--red);font-size:13px;min-height:18px"></div><button id="vo" style="'+btp+'">Lưu mã khóa</button><button id="vx" style="'+bt+'">'+(change?'Hủy':'Chỉ giữ mật khẩu trong phiên này (nhập lại lần sau)')+'</button>');
+ const e=d.querySelector('#ve');
+ d.querySelector('#vo').onclick=async()=>{const a=d.querySelector('#v1').value,b=d.querySelector('#v2').value;
+  if(!V.ok){e.textContent='Trình duyệt không hỗ trợ WebCrypto (cần mở app qua HTTPS).';return}
+  if(a.length<8){e.textContent='Mã khóa cần ít nhất 8 ký tự.';return}if(a!==b){e.textContent='Hai lần nhập không khớp.';return}
+  e.style.color='var(--mut)';e.textContent='Đang mã hóa…';await V.setup(a);save();close();toast('Đã bảo vệ mật khẩu bằng mã khóa')};
+ d.querySelector('#vx').onclick=()=>{close();if(!change){V.state='mem';toast('Mật khẩu chỉ giữ trong phiên này')}}}
+window.addEventListener('vault-setup',()=>{if(V.state==='none')setupUI(false)});
+window.__vaultUI={change:()=>V.state==='open'?setupUI(true):setupUI(false),lock:()=>location.reload(),wipe:()=>{if(confirm('Xóa mật khẩu đã lưu trên máy này?')){V.wipe();toast('Đã xóa mật khẩu đã lưu');if(typeof vSet==='function'&&cur==='set')vSet()}}};
+/* khởi động */
+if(V.state==='locked')unlockUI();
+else if(S.acc.pass||S.sf&&S.sf.pass){save()}   /* mật khẩu cũ dạng thô: tách ra khỏi localStorage ngay và hỏi mã khóa */
+if(window.__jsfail||typeof JsSIP==='undefined')setTimeout(()=>{if(typeof JsSIP==='undefined')toast('Thiếu jssip.min.js: đặt file cùng thư mục với trang (không tải từ CDN)')},1500);
+/* thẻ Bảo mật trong Cài đặt */
+const vSet7=window.vSet;
+window.vSet=function(){vSet7.apply(this,arguments);const m=$('#m');if(!m)return;
+ m.querySelectorAll('div').forEach(d=>{if(d.children.length===0&&d.textContent==='Phiên bản v29')d.textContent='Phiên bản v30.1'});
+ const st={open:'Mật khẩu được mã hóa bằng mã khóa của bạn.',none:'Chưa đặt mã khóa: mật khẩu chỉ giữ trong phiên này.',mem:'Mật khẩu chỉ giữ trong phiên này, không lưu trên máy.',locked:'Đang khóa.'}[V.state]||'';
+ const tls=location.protocol==='https:'||location.hostname==='localhost';
+ m.insertAdjacentHTML('beforeend',"<div class='card' style='margin-top:12px'><b>Bảo mật</b><div style='font-size:13px;color:var(--mut);margin:6px 0'>"+st+" Trang đang mở "+(tls?'qua HTTPS.':'KHÔNG qua HTTPS: WebCrypto và micro/camera có thể bị chặn, hãy mở app qua HTTPS.')+"</div><div style='display:flex;gap:8px;flex-wrap:wrap'><button class='ghost' onclick='__vaultUI.change()'>"+(V.state==='open'?'Đổi mã khóa':'Đặt mã khóa')+"</button><button class='ghost' onclick='__vaultUI.lock()'>Khóa ngay</button><button class='ghost danger' onclick='__vaultUI.wipe()'>Xóa mật khẩu đã lưu</button></div></div>")};
+})();
+
 </script>
 </body>
 </html>
