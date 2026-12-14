@@ -1131,5 +1131,102 @@ window.vSet=function(){vSet7.apply(this,arguments);const m=$('#m');if(!m)return;
 })();
 
 </script>
+<script id="v31">
+/* ===== v31: VOX + thanh mức âm thật + chỉ thị liên kết + lệnh DTMF (tab PTT); tab Giám sát: camera, ghi âm/nhật ký, thử dự phòng mạng ===== */
+(function(){
+const MS=S.mon=Object.assign({vox:{th:.04,hang:1200},cams:[{n:'Camera 1',u:'/cam/cam1/'}],camSel:0,autoRec:false,notify:true,reconn:true,fo:[]},S.mon||{});
+let sub='cam',voxOn=false,F=null,lastF=null,muteDc=0;
+const f1=v=>v==null||isNaN(v)?'–':(+v).toFixed(1),r1=v=>v==null?null:Math.round(v*10)/10;
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,mx=a=>a.length?Math.max.apply(null,a):null;
+const p95=a=>{if(!a.length)return null;const b=a.slice().sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(b.length*.95))]};
+const csv=rows=>'\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+function dl(x,name){const a=document.createElement('a');a.href=URL.createObjectURL(x instanceof Blob?x:new Blob([x],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+document.head.insertAdjacentHTML('beforeend','<style>nav button{font-size:10px!important;min-width:0}.tb{width:100%;border-collapse:collapse;font-size:12px}.tb td,.tb th{padding:4px 6px;border-bottom:1px solid var(--line);text-align:left}</style>');
+$('nav [data-t=set]').insertAdjacentHTML('beforebegin',"<button role='tab' data-t='mon' onclick=\"tab('mon')\">Giám sát</button>");
+
+/* ---- đo thật từ WebRTC getStats ---- */
+const Q={pv:null,pc:null,last:null};
+const pcNow=()=>(tx&&tx.s&&tx.s.connection)||(sess&&sess.connection)||null;
+async function sample(){const pc=pcNow();if(!pc){Q.pv=Q.pc=null;return null}
+ if(Q.pc!==pc){Q.pc=pc;Q.pv=null}
+ let rtt=null,cp=null,jit=null,lost=0,rcv=0,by=0,fl=null;
+ (await pc.getStats()).forEach(r=>{
+  if(r.type==='remote-inbound-rtp'&&r.kind!=='video'){if(r.roundTripTime!=null)rtt=r.roundTripTime*1000;if(r.jitter!=null&&jit==null)jit=r.jitter*1000;if(r.fractionLost!=null)fl=r.fractionLost*100}
+  if(r.type==='inbound-rtp'&&r.kind==='audio'){lost=r.packetsLost||0;rcv=r.packetsReceived||0;by=r.bytesReceived||0;if(r.jitter!=null)jit=r.jitter*1000}
+  if(r.type==='candidate-pair'&&r.nominated&&r.currentRoundTripTime!=null)cp=r.currentRoundTripTime*1000});
+ const t=Date.now(),p=Q.pv;let loss=fl,kbps=null;
+ if(p){const dl_=lost-p.lost,dr=rcv-p.rcv,dt=(t-p.t)/1000;if(dl_+dr>0)loss=100*Math.max(0,dl_)/(Math.max(0,dl_)+dr);if(dt>0&&by>=p.by)kbps=(by-p.by)*8/dt/1000}
+ Q.pv={t,lost,rcv,by};return{t,rtt:rtt!=null?rtt:cp,jit,loss,kbps}}
+function bars(s){if(!s)return'chưa có cuộc gọi/PTT';const rt=s.rtt||0,ls=s.loss||0,b=Math.max(1,5-(ls>1)-(ls>5)-(rt>150)-(rt>400));return'▮'.repeat(b)+'▯'.repeat(5-b)+' · RTT '+f1(s.rtt)+' ms · jitter '+f1(s.jit)+' ms · mất gói '+f1(s.loss)+'%'}
+let busy=0;setInterval(async()=>{if(busy)return;busy=1;try{const s=await sample();Q.last=s;
+ const a=$('#lq');if(a)a.textContent='Chất lượng liên kết (tính từ RTT/mất gói WebRTC, không phải cường độ sóng RF): '+bars(s);
+ const c=$('#fn');if(c)c.textContent=net()}catch(e){}busy=0},1000);
+
+/* ---- thanh mức âm đo thật (thay thanh nhảy ngẫu nhiên) + VOX ---- */
+const A={t:null,n:null,s:null};let VA=null,vms=null,vac=null,vt=null,mine=null,above=0,last=0,wait=0;
+function trk(){let p=null;
+ if(tx&&tx.live&&tx.s&&tx.s.connection)p=tx.s.connection.getSenders().find(x=>x.track&&x.track.kind==='audio');
+ else if(call&&call.quiet&&call.st==='up'&&sess&&sess.connection)p=sess.connection.getReceivers().find(x=>x.track&&x.track.kind==='audio');
+ return p?p.track:null}
+function anFor(t){if(A.t===t)return A.n;try{A.s&&A.s.disconnect()}catch(e){}const a=ctx();if(!a)return null;A.n=a.createAnalyser();A.n.fftSize=256;A.s=a.createMediaStreamSource(new MediaStream([t]));A.s.connect(A.n);A.t=t;return A.n}
+window.meter=function(){};
+setInterval(()=>{const bs=document.querySelectorAll('#mt i');if(!bs.length)return;const t=trk(),an=t?anFor(t):(voxOn?VA:null);
+ if(!an){bs.forEach(x=>x.style.height='8%');return}
+ const d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);
+ bs.forEach((x,i)=>{let s=0;for(let k=0;k<3;k++)s+=d[1+i*3+k]||0;x.style.height=(8+s/3/255*92)+'%'})},100);
+async function voxStart(){vms=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});vac=new AudioContext();VA=vac.createAnalyser();VA.fftSize=512;vac.createMediaStreamSource(vms).connect(VA);const b=new Float32Array(512);
+ vt=setInterval(()=>{VA.getFloatTimeDomainData(b);let s=0;for(let i=0;i<512;i++)s+=b[i]*b[i];const rms=Math.sqrt(s/512),now=Date.now(),lv=$('#voxlv');if(lv)lv.value=rms;
+  if(rms>MS.vox.th){above++;last=now}else above=0;
+  if(!tx)mine=null;
+  if(!tx&&above>=3&&now>wait&&!call&&!sess&&S.reg===true){wait=now+3000;txStart();mine=tx}
+  else if(mine&&tx===mine&&now-last>MS.vox.hang){txStop();mine=null}},50)}
+function voxOff(){if(!voxOn&&!vt)return;voxOn=false;clearInterval(vt);vt=null;if(mine&&tx===mine)txStop();mine=null;if(vms)vms.getTracks().forEach(t=>t.stop());if(vac)vac.close();vms=vac=VA=null;const c=$('#voxon');if(c)c.checked=false}
+function dtmf(){const e=$('#dte').value.trim(),c=$('#dtc').value.trim();
+ if(!/^\d{2,6}$/.test(e)||!/^[0-9*#]{1,10}$/.test(c)){toast('Số tổng đài hoặc chuỗi lệnh không hợp lệ');return}
+ if(S.reg!==true||call||tx){toast('Cần đăng ký SIP và không ở trong cuộc gọi');return}
+ dial(e);const s=sess;if(!s)return;s.on('accepted',()=>setTimeout(()=>{if(sess!==s)return;[...c].forEach((k,i)=>setTimeout(()=>{if(sess===s)sendDtmf(k)},i*300))},1500))}
+const vPtt1=window.vPtt;window.vPtt=function(){vPtt1.apply(this,arguments);const m=$('#m');if(!m)return;
+ m.insertAdjacentHTML('beforeend',`<div class='card'><h2>VOX và chất lượng liên kết</h2><label class='chk'><input type='checkbox' id='voxon' ${voxOn?'checked':''}>VOX: tự phát khi có tiếng (tự tắt khi rời tab PTT)</label><label>Mức micro</label><meter id='voxlv' min='0' max='0.3' style='width:100%'></meter><label>Ngưỡng kích hoạt</label><input type='range' id='voxth' min='0.01' max='0.2' step='0.005' value='${MS.vox.th}'><label>Giữ phát sau khi ngừng nói (ms)</label><input type='number' id='voxhg' min='300' max='5000' step='100' value='${MS.vox.hang}'><div id='lq' style='margin-top:10px;font-size:13px;color:var(--mut)'></div></div>
+<div class='card'><h2>Lệnh DTMF tới tổng đài</h2><div class='grid2'><div><label>Số tổng đài</label><input id='dte' value='7002' inputmode='numeric'></div><div><label>Chuỗi lệnh</label><input id='dtc' value='11'></div></div><button class='ghost primary' style='width:100%;margin-top:10px' onclick='MON.dtmf()'>Gọi và gửi lệnh</button></div>`);
+ $('#voxth').oninput=e=>{MS.vox.th=+e.target.value;save()};$('#voxhg').onchange=e=>{MS.vox.hang=Math.min(5000,Math.max(300,+e.target.value||1200));save()};
+ $('#voxon').onchange=async e=>{if(!e.target.checked)return voxOff();try{await voxStart();voxOn=true}catch(x){e.target.checked=false;voxOn=false;toast('Không mở được micro (cần HTTPS và cấp quyền)')}}};
+
+/* ---- tab Giám sát ---- */
+const T=[['cam','Camera'],['rec','Ghi âm'],['fo','Dự phòng']];
+function vMon(){$('#m').innerHTML=`<div class='chs'>${T.map(t=>`<button class='chip ${t[0]===sub?'on':''}' onclick="MON.sub('${t[0]}')">${t[1]}</button>`).join('')}</div><div id='mb'></div>`;({cam:rCam,rec:rRec,fo:rFo})[sub]()}
+const okU=u=>{try{return new URL(u,location.href).origin===location.origin}catch(e){return false}};
+function rCam(){const c=MS.cams[MS.camSel]||MS.cams[0],ok=okU(c.u);
+ $('#mb').innerHTML=`<div class='card' style='padding-top:12px'><select onchange='MON.cam(this.value)'>${MS.cams.map((x,i)=>`<option value='${i}' ${i===MS.camSel?'selected':''}>${esc(x.n)} (${esc(x.u)})</option>`).join('')}</select><div id='cst' class='ps' style='margin-top:8px'>Chưa kiểm tra</div>${ok?`<iframe id='cf' src='${esc(c.u)}' sandbox='allow-same-origin allow-scripts' allow='autoplay' style='width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;margin-top:8px'></iframe>`:`<div class='empty'>Địa chỉ camera phải cùng nguồn (origin) với trang này, ví dụ /cam/cam1/ qua gateway.</div>`}<div style='display:flex;gap:8px;margin-top:8px;flex-wrap:wrap'><button class='ghost' onclick='MON.chk()'>Kiểm tra</button><button class='ghost' onclick='MON.snap()'>Chụp ảnh</button><button class='ghost' onclick='MON.camEdit(1)'>+ Camera</button><button class='ghost' onclick='MON.camEdit()'>Sửa</button></div></div><div class='note'>Hình lấy qua MediaMTX và gateway nginx (có mật khẩu). Ghi hình lưu phía máy chủ MediaMTX, không lưu trong app. Xoay/zoom cần camera PTZ thật hỗ trợ ONVIF.</div>`}
+async function chk(){const c=MS.cams[MS.camSel],e=$('#cst');if(!c||!e)return;try{const r=await fetch(c.u,{credentials:'include',cache:'no-store'});e.textContent=r.status===401?'HTTP 401: cần mật khẩu (đúng thiết kế)':r.ok?'HTTP '+r.status+': camera/gateway phản hồi':'HTTP '+r.status;e.className='ps '+(r.status===401||r.ok?'rx':'busy')}catch(x){e.textContent='Không kết nối được: kiểm tra gateway, MediaMTX, tường lửa';e.className='ps busy'}}
+function snap(){try{const f=$('#cf'),v=f&&f.contentDocument&&f.contentDocument.querySelector('video');if(!v||!v.videoWidth){toast('Chưa có hình để chụp');return}const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(b=>dl(b,'camera-'+Date.now()+'.png'))}catch(e){toast('Không chụp được (iframe khác nguồn hoặc chưa đăng nhập)')}}
+function camEdit(add){const c=add?{n:'',u:''}:MS.cams[MS.camSel];const n=prompt(add?'Tên camera mới:':'Tên camera (để trống để xóa):',c.n);if(n===null)return;
+ if(!n.trim()&&!add){if(MS.cams.length<2){toast('Cần giữ lại ít nhất một camera');return}MS.cams.splice(MS.camSel,1);MS.camSel=0;save();rCam();return}
+ const u=prompt('Đường dẫn qua gateway (ví dụ /cam/cam1/):',c.u);if(!u)return;if(add){MS.cams.push({n:n.trim(),u:u.trim()});MS.camSel=MS.cams.length-1}else{c.n=n.trim();c.u=u.trim()}save();rCam()}
+function rRec(){$('#mb').innerHTML=`<div class='card'><label class='chk'><input type='checkbox' ${MS.autoRec?'checked':''} onchange='MON.set("autoRec",this.checked)'>Tự ghi âm cuộc gọi thường (tải file .webm về máy khi kết thúc)</label><label class='chk'><input type='checkbox' ${MS.notify?'checked':''} onchange='MON.set("notify",this.checked)'>Báo cho đối phương “cuộc gọi đang được ghi âm” (tin nhắn SIP)</label><div style='margin-top:12px'><button class='ghost' onclick='MON.csv()'>Xuất nhật ký cuộc gọi + PTT (CSV)</button></div></div><div class='note'>Đây là ghi âm phía máy khách. Ghi âm và CDR phía tổng đài (FreePBX) cấu hình thủ công theo hướng dẫn. File ghi âm không còn được SRTP bảo vệ: hạn chế quyền đọc và đặt thời hạn xóa.</div>`}
+function recCsv(){const r=[['thoi_gian','loai','so_hoac_kenh','thoi_luong_s','ghi_chu']];S.hist.forEach(h=>r.push([new Date(h.at).toISOString(),h.t,h.n,h.d||0,h.w||'']));(S.ptt.log||[]).forEach(l=>r.push([new Date(l.at).toISOString(),'ptt-'+l.dir,l.c+' / '+l.who,l.d,'']));dl(csv(r),'nhat-ky-'+Date.now()+'.csv')}
+const con1=window.connect;window.connect=function(){con1.apply(this,arguments);
+ if(MS.autoRec&&call&&!call.page&&!call.quiet&&!call.rec&&sess&&startRec()){call.rec=1;const b=$('#br');if(b)b.classList.add('act');$('#st').textContent='Đã kết nối · ● đang ghi âm';if(MS.notify)xsm(call.n,'Cuộc gọi này đang được ghi âm.').catch(()=>{})}};
+const net=()=>{const c=navigator.connection;return(navigator.onLine?'Có mạng':'Mất mạng')+(c?' · '+(c.type||c.effectiveType||'')+(c.rtt!=null?' · RTT '+c.rtt+' ms':''):'')+' · SIP: '+(S.reg===true?'đã đăng ký':S.reg==='busy'?'đang đăng ký':'chưa đăng ký')};
+function rFo(){$('#mb').innerHTML=`<div class='card'><div id='fn' class='ps'></div><label class='chk'><input type='checkbox' ${MS.reconn?'checked':''} onchange='MON.set("reconn",this.checked)'>Tự đăng ký lại khi mạng trở lại (không làm khi đang trong cuộc gọi)</label></div>
+<div class='list'>${MS.fo.length?MS.fo.map(o=>`<div class='row'><div class='t'><b>${new Date(o.at).toLocaleTimeString('vi-VN')} · đăng ký lại sau ${f1(o.rec)} s</b><span>WebSocket đóng sau ${f1(o.ws)} s · cuộc gọi: ${o.call?(o.drop?'RỚT':'chưa thấy rớt'):'không có'}</span></div></div>`).join(''):`<div class='empty'>Chưa có lần thử. Tắt Wi-Fi khi đã đăng ký để đo.</div>`}</div>
+<div style='margin:12px 0;display:flex;gap:8px'><button class='ghost' onclick='MON.fcsv()'>Xuất CSV</button><button class='ghost danger' onclick='MON.fclr()'>Xóa</button></div><div class='note'>Mỗi lần mất kết nối rồi đăng ký lại được ghi một dòng. “Rớt” là suy đoán: cuộc gọi kết thúc không do bạn bấm trong 90 giây sau khi mất mạng (có thể do đối phương gác máy). Giữ cuộc gọi qua lúc đổi mạng cần ICE restart, app chưa làm.</div>`;const e=$('#fn');if(e)e.textContent=net()}
+function fcsv(){const r=[['thoi_diem','ws_dong_sau_s','dang_ky_lai_sau_s','co_cuoc_goi','rot']];MS.fo.forEach(o=>r.push([new Date(o.at).toISOString(),o.ws,o.rec,o.call?1:0,o.drop?1:0]));dl(csv(r),'du-phong-'+Date.now()+'.csv')}
+function foStart(src){if(F&&Date.now()-F.off>6e5)F=null;if(!F)F={off:Date.now(),src,call:!!(call&&call.st==='up'),ws:null}}
+addEventListener('offline',()=>foStart('offline'));
+addEventListener('online',()=>{if(!MS.reconn)return;setTimeout(()=>{if(S.reg!==true&&!sess&&!tx&&S.acc.user&&S.acc.pass&&S.acc.domain&&typeof reg==='function')reg()},800)});
+const su0=window.stopUA;window.stopUA=function(){muteDc=Date.now();return su0.apply(this,arguments)};
+const reg1=window.reg;window.reg=function(){reg1.apply(this,arguments);if(!ua||ua.__f)return;ua.__f=1;
+ ua.on('disconnected',()=>{if(Date.now()-muteDc<3000)return;foStart('ws');if(F&&F.ws==null)F.ws=(Date.now()-F.off)/1000});
+ ua.on('registered',()=>{if(!F)return;const o={at:F.off,ws:F.ws,rec:(Date.now()-F.off)/1000,call:F.call,drop:false};MS.fo.unshift(o);MS.fo=MS.fo.slice(0,20);lastF=o;F=null;save();toast('Đăng ký lại sau '+f1(o.rec)+' s');if(cur==='mon'&&sub==='fo')rFo()})};
+const hang1=window.hang;window.hang=function(){if(call)call.byUser=1;return hang1.apply(this,arguments)};
+const rej1=window.rejectIn;window.rejectIn=function(){if(call)call.byUser=1;return rej1.apply(this,arguments)};
+const fin1=window.fin;window.fin=function(s,c){const k=call&&s===sess?call:null;fin1.apply(this,arguments);
+ if(k&&k.st==='up'&&!k.byUser){const o=F||lastF;if(o&&o.call&&Date.now()-(o.off||o.at)<9e4){o.drop=true;save();if(cur==='mon'&&sub==='fo')rFo()}}};
+
+window.MON={dtmf,sub:s=>{sub=s;vMon()},cam:i=>{MS.camSel=+i;save();rCam()},chk,snap,camEdit,set:(k,v)=>{MS[k]=v;save()},csv:recCsv,fcsv,fclr:()=>{if(confirm('Xóa lịch sử thử dự phòng?')){MS.fo=[];save();rFo()}}};
+const tab1=window.tab;window.tab=function(t){if(t!=='ptt')voxOff();if(t!=='mon')return tab1.apply(this,arguments);
+ if(tx)txStop();cur='mon';document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==='mon'));vMon();status();badge()};
+})();
+</script>
 </body>
 </html>
