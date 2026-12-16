@@ -495,11 +495,11 @@ return `<div class='b ${me?'me':'th'}'>${lk}<div style='font-size:13px;margin-to
 /* ===== Phòng họp qua tổng đài (ConfBridge của FreePBX) ===== */
 let pendingPin=null;
 window.vRoom=function(){const R=S.rooms||[];
-$('#m').innerHTML=`<div class='note'>Vào họp: tiếng đi qua số phòng của FreePBX (điện thoại bàn hay máy ngoài app cũng nghe được). Hình ảnh hiện dạng lưới cho những người dùng app trong cùng phòng; app tự tìm người, bạn chỉ cần số phòng và PIN (nếu có). Nên để tối đa khoảng 6 người có hình.</div><div class='card' style='margin-top:10px'><b>Vào họp nhanh</b><label>Số phòng</label><input id='qe' inputmode='numeric' placeholder='8100'><label>PIN (nếu phòng có)</label><input id='qp' inputmode='numeric' maxlength='12' placeholder='để trống = dùng PIN đã lưu hoặc không có PIN'><div style='display:flex;gap:10px;margin-top:12px'><button class='ghost primary' style='flex:1 1 60%' onclick='quickJoin(1)'>🎥 Vào họp</button><button class='ghost' style='flex:1 1 30%' onclick='quickJoin(0)'>🎙 Chỉ thoại</button></div></div>`
+$('#m').innerHTML=`<div class='note'>Vào họp: tiếng đi qua số phòng của FreePBX (điện thoại bàn hay máy ngoài app cũng nghe được). Hình ảnh hiện dạng lưới cho những người dùng app trong cùng phòng; app tự tìm người, bạn chỉ cần số phòng và PIN (nếu có). Nên để tối đa khoảng 6 người có hình. Bấm nút hình màn hình ở thanh dưới để trình bày màn hình cho cả phòng (chỉ có trên máy tính).</div><div class='card' style='margin-top:10px'><b>Vào họp nhanh</b><label>Số phòng</label><input id='qe' inputmode='numeric' placeholder='8100'><label>PIN (nếu phòng có)</label><input id='qp' inputmode='numeric' maxlength='12' placeholder='để trống = dùng PIN đã lưu hoặc không có PIN'><div style='display:flex;gap:10px;margin-top:12px'><button class='ghost primary' style='flex:1 1 60%' onclick='quickJoin(1)'>🎥 Vào họp</button><button class='ghost' style='flex:1 1 30%' onclick='quickJoin(0)'>🎙 Chỉ thoại</button></div></div>`
 +(R.length?R.map((r,i)=>`<div class='card' style='margin-top:10px'><div style='display:flex;justify-content:space-between;align-items:center'><div><b>${esc(r.name)}</b><div><small>Số phòng ${esc(r.ext)}${r.pin?' · có PIN':''}</small></div></div><button class='ghost' aria-label='Xóa phòng' onclick='delRoom(${i})'>🗑</button></div><div style='display:flex;flex-wrap:wrap;gap:10px;margin-top:10px'><button class='ghost primary' style='flex:1 1 55%' onclick='joinMeet(${i})'>🎥 Vào họp</button><button class='ghost' style='flex:1 1 30%' onclick='joinRoom(${i},0)'>🎙 Chỉ thoại</button><button class='ghost' aria-label='Thành viên' onclick='editMem(${i})'>👥</button></div></div>`).join(''):`<div class='note' style='margin-top:10px'>Chưa có phòng nào. Thêm phòng bên dưới.</div>`)
 +`<details class='note' style='margin-top:12px'><summary>+ Thêm phòng họp</summary><label>Tên phòng</label><input id='rn' maxlength='30' placeholder='Họp giao ban'><label>Số phòng trên tổng đài</label><input id='re' inputmode='numeric' placeholder='8101'><label>PIN vào phòng (chỉ điền nếu phòng có User PIN)</label><input id='rp' inputmode='numeric' maxlength='12' placeholder='1234'><button class='ghost primary' style='margin-top:12px;width:100%' onclick='addRoom()'>Lưu phòng</button></details>`
 +`<details class='note' style='margin-top:12px'><summary>Tìm người tự động (tùy chọn)</summary><label>Dải số máy lẻ để tìm người trong phòng</label><input id='rs' value="${esc(S.acc.scan||'')}" placeholder='99101-99120, 8201' autocapitalize='off' onchange="S.acc.scan=this.value.trim().slice(0,200);save()"><small>Để trống: app tự thử khoảng 15 số trước và sau số máy của bạn, cùng các số trong danh bạ và lịch sử.</small></details>`
-+`<details class='note' style='margin-top:12px'><summary>Cấu hình FreePBX cho phòng họp</summary><div style='margin-top:8px'><b>Phòng thoại</b>: FreePBX → Applications → Conferences → Add Conference. Nhập Conference Number (ví dụ 8100), Name, User PIN nếu cần, rồi Submit và Apply Config. Nên dùng dải 8100 trở lên vì 8001 đang dùng cho kênh PTT.<br><br><b>Video</b>: không cần cấu hình gì thêm trên FreePBX. Hình đi trực tiếp giữa các máy; app tự gửi lời chào tới các số máy lẻ trong dải tìm người để biết ai đã vào phòng.<br><br>Xem ai đang trong phòng (trên máy chủ): <b>asterisk -rx "confbridge list 8100"</b></div></details>`
++`<details class='note' style='margin-top:12px'><summary>Cấu hình FreePBX cho phòng họp</summary><div style='margin-top:8px'><b>Phòng thoại</b>: FreePBX → Applications → Conferences → Add Conference. Nhập Conference Number (ví dụ 8100), Name, User PIN nếu cần, rồi Submit và Apply Config. Nên dùng dải 8100 trở lên vì 8001 đang dùng cho kênh PTT.<br><br><b>Video</b>: không cần cấu hình gì thêm trên FreePBX. Hình đi trực tiếp giữa các máy; app tự gửi lời chào tới các số máy lẻ trong dải tìm người để biết ai đã vào phòng.<br><br><b>Chia sẻ màn hình</b>: cũng không cần cấu hình gì trên FreePBX, hình màn hình đi trực tiếp giữa các máy như hình camera. Chỉ chia sẻ hình, không kèm tiếng hệ thống. Cả hai phía cần dùng bản app mới này. Người xem trên điện thoại vẫn xem được, nhưng điện thoại thường không bật chia sẻ được.<br><br>Xem ai đang trong phòng (trên máy chủ): <b>asterisk -rx "confbridge list 8100"</b></div></details>`
 ;};
 function addRoom(){const n=($('#rn').value||'').trim().slice(0,30),e=($('#re').value||'').trim(),p=($('#rp').value||'').trim();
 if(!/^[0-9*#]{2,15}$/.test(e)){toast('Số phòng chỉ gồm chữ số, từ 2 đến 15 ký tự');return}
@@ -695,7 +695,7 @@ const MP='@@MTG@@',RX={};let M=null,J=0;window.MESH=null;
 const me=()=>String(S.acc.user||'').trim(),cmp=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true});
 const okd=d=>d&&d.type&&typeof d.sdp==='string'&&d.sdp.length<30000;
 const room=x=>(S.rooms||[]).find(r=>r.ext===x);
-const NRE=/^[A-Za-z0-9._-]{1,30}$/;
+const NRE=/^[A-Za-z0-9._-]{1,30}$/;const SCR_OK=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia);
 function cands(R){const s=new Set(R.mem||[]),sc=String(S.acc.scan||'').trim();
 if(sc)sc.split(',').forEach(t=>{t=t.trim();const m=t.match(/^(\d{1,15})\s*-\s*(\d{1,15})$/);if(m){const a=+m[1],b=+m[2];if(b>=a&&b-a<=60)for(let x=a;x<=b;x++)s.add(String(x))}else if(NRE.test(t))s.add(t)});
 else if(/^\d{3,12}$/.test(me())){const n=+me();for(let x=Math.max(1,n-15);x<=n+15;x++)s.add(String(x))}
@@ -715,7 +715,9 @@ users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7
 phone:'<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
 grid:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>',
 x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
-pin:'<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 4H7l3-4-1-6z"/>'};
+pin:'<path d="M12 17v5"/><path d="M9 3h6l-1 6 3 4H7l3-4-1-6z"/>',
+scr:'<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><polyline points="8.5 10.5 12 7 15.5 10.5"/><line x1="12" y1="7" x2="12" y2="14"/>',
+full:'<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>'};
 const ico=(n,s)=>'<svg viewBox="0 0 24 24" width="'+(s||22)+'" height="'+(s||22)+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+IC[n]+'</svg>';
 const col=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return 'hsl('+(h%360)+',42%,36%)'};
 document.head.insertAdjacentHTML('beforeend',`<style>
@@ -769,15 +771,20 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 #mkn{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9;display:flex;flex-direction:column;gap:8px;width:min(92vw,380px)}
 .kc{background:#fff;color:#202124;border-radius:12px;padding:12px 14px;box-shadow:0 4px 18px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:10px;font-size:14px}
 .kc .kb{display:flex;justify-content:flex-end;gap:8px}.kc button{border:0;background:none;font:inherit;font-weight:500;color:#1a73e8;padding:7px 12px;border-radius:18px;cursor:pointer}.kc .ky{background:#1a73e8;color:#fff}
+.tl.scr,.tl.scr video{background:#000}.tl.scr video{object-fit:contain}.tl:fullscreen{border-radius:0}
+.tl .fs{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:0;padding:0;background:rgba(32,33,36,.82);color:#fff;display:none;place-items:center;cursor:pointer;z-index:4}
+.tl.scr .fs{display:grid}.tl .fs:hover{background:rgba(60,64,67,.95)}.tl.sm .fs{width:24px;height:24px;top:5px;right:5px}
+#mshr{display:none;position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:8;align-items:center;gap:12px;background:#1a73e8;color:#fff;padding:6px 6px 6px 16px;border-radius:24px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.45);white-space:nowrap}
+#mshr.on{display:flex}#mshr button{border:0;border-radius:18px;background:#fff;color:#1a73e8;padding:7px 14px;font:inherit;font-weight:500;cursor:pointer}
 @media(min-width:760px){#mtg.pan #mgr{right:348px}}
-@media(max-width:759px){#mbl{display:none}#mtop{display:block}#mbar{gap:8px;padding-left:6px;padding-right:6px}#mctl,#mbr{gap:8px}.mb{width:44px;height:44px}.mb.lv{width:58px}
+@media(max-width:759px){#mshr{top:calc(46px + env(safe-area-inset-top,0px));max-width:94vw;font-size:13px;padding-left:12px}#mbl{display:none}#mtop{display:block}#mbar{gap:8px;padding-left:6px;padding-right:6px}#mctl,#mbr{gap:8px}.mb{width:44px;height:44px}.mb.lv{width:58px}
 #mpan{left:0;right:0;top:auto;bottom:0;width:auto;height:68%;border-radius:16px 16px 0 0}}
 @media(prefers-reduced-motion:reduce){.tl{transition:none}.bars u,.tl .ld i{animation:none}}
 </style>`);
 document.body.insertAdjacentHTML('beforeend',`<div id='mtg' role='dialog' aria-label='Cuộc họp video'>
-<div id='mgr'></div><div id='mtop'></div><div id='mmsg'></div><div id='mkn'></div>
+<div id='mgr'></div><div id='mtop'></div><div id='mmsg'></div><div id='mshr'><span>Bạn đang trình bày cho mọi người</span><button onclick="mAct('scr')">Dừng trình bày</button></div><div id='mkn'></div>
 <div id='mbar'><div id='mbl'><b id='mclk'></b><span id='mtn'></span></div>
-<div id='mctl'><button class='mb' id='mb_m' aria-label='Mic' onclick="mAct('mic')"></button><button class='mb' id='mb_c' aria-label='Camera' onclick="mAct('cam')"></button><button class='mb' id='mb_h' aria-label='Giơ tay' onclick="mAct('hand')">✋</button><button class='mb' id='mb_l' aria-label='Đổi bố cục' onclick="mAct('lay')">${ico('grid')}</button><button class='mb lv' aria-label='Rời họp' onclick="mAct('leave')">${ico('phone')}</button></div>
+<div id='mctl'><button class='mb' id='mb_m' aria-label='Mic' onclick="mAct('mic')"></button><button class='mb' id='mb_c' aria-label='Camera' onclick="mAct('cam')"></button><button class='mb' id='mb_h' aria-label='Giơ tay' onclick="mAct('hand')">✋</button><button class='mb' id='mb_s' aria-label='Chia sẻ màn hình' title='Chia sẻ màn hình' onclick="mAct('scr')" ${SCR_OK?'':"style='display:none'"}>${ico('scr')}</button><button class='mb' id='mb_l' aria-label='Đổi bố cục' onclick="mAct('lay')">${ico('grid')}</button><button class='mb lv' aria-label='Rời họp' onclick="mAct('leave')">${ico('phone')}</button></div>
 <div id='mbr'><button class='mb' id='mb_p' aria-label='Mọi người' onclick="mAct('people')">${ico('users')}<b id='mpc'>1</b></button></div></div>
 <div id='mpan'><div class='ph'><span>Mọi người</span><button aria-label='Đóng' onclick="mAct('people')">${ico('x',20)}</button></div><div id='mpl'></div>
 <div class='pf'><button onclick="mAct('invite')">+ Thêm người</button>Người chỉ nghe qua điện thoại bàn hoặc máy lẻ ngoài app sẽ nghe được tiếng nhưng không có ô hình ở đây.<details style='margin-top:8px'><summary style='cursor:pointer'>Nhật ký kết nối</summary><pre id='mlg'></pre></details></div></div></div>`);
@@ -798,25 +805,25 @@ else if(j.t==='o'&&okd(j.d))onOffer(u,j.d);
 else if(j.t==='a'&&okd(j.d)){const P=M.pcs[u];if(P&&P.pc.signalingState==='have-local-offer'){P.ack=1;P.pc.setRemoteDescription({type:'answer',sdp:j.d.sdp}).catch(e=>{lg('✗ nhận answer '+u+': '+((e&&e.message)||'lỗi'));fail(u)})}}
 else if(j.t==='l'){M.tr[u]=9;drop(u)}}
 function ds(P,o){try{if(P.dc.readyState==='open')P.dc.send(JSON.stringify(o))}catch(e){}}
-const st=()=>({t:'w',n:S.acc.name||me(),mic:M.mic,cam:M.cam,hand:M.hand,sp:M.spk?1:0});
+const st=()=>({t:'w',n:S.acc.name||me(),mic:M.mic,cam:M.cam,hand:M.hand,sp:M.spk?1:0,sc:M.scr?1:0});
 function hand(k,on,nm){const h=M.hq.includes(k);if(on&&!h){M.hq.push(k);if(k!=='me')toast(nm+' đã giơ tay')}if(!on&&h)M.hq=M.hq.filter(x=>x!==k)}
-function mark(P){if(!M||M.pcs[P.u]!==P)return;const l=P.pc.connectionState==='connected'||P.dc.readyState==='open';if(l){P.live=1;clearTimeout(P.t);M.tr[P.u]=0}draw()}
-function mk(u){const pc=new RTCPeerConnection(xpc()),P=M.pcs[u]={pc,u,st:new MediaStream(),mic:1,cam:1,sp:0,nm:'',live:0,t:0,t2:0,role:'',ack:0};
+function mark(P){if(!M||M.pcs[P.u]!==P)return;const l=P.pc.connectionState==='connected'||P.dc.readyState==='open';if(l){P.live=1;clearTimeout(P.t);M.tr[P.u]=0;tune(P)}draw()}
+function mk(u){const pc=new RTCPeerConnection(xpc()),P=M.pcs[u]={pc,u,st:new MediaStream(),sst:new MediaStream(),scr:0,tx2:null,mic:1,cam:1,sp:0,nm:'',live:0,t:0,t2:0,role:'',ack:0};
 P.t=setTimeout(()=>{if(M&&M.pcs[u]===P&&!P.live){toast(P.role==='o'&&!P.ack?nameOf(u)+' không phản hồi tín hiệu họp: tin nhắn SIP có thể bị tổng đài chặn (xem Nhật ký kết nối)':'Tín hiệu đã thông nhưng không kết nối trực tiếp được tới '+nameOf(u)+' (khác mạng hoặc tường lửa chặn)');lg('hết hạn chờ kết nối với '+u);fail(u)}},30000);
 M.loc.getVideoTracks().forEach(t=>pc.addTrack(t,M.loc));if(!M.loc.getVideoTracks().length)pc.addTransceiver('video',{direction:'recvonly'});
-pc.ontrack=e=>{if(M&&M.pcs[u]===P){P.st.addTrack(e.track);draw()}};
+pc.ontrack=e=>{if(M&&M.pcs[u]===P){const sc=!!(e.track.kind==='video'&&e.transceiver&&e.transceiver.mid!=null&&e.transceiver.mid===vmid(pc,1));(sc?P.sst:P.st).addTrack(e.track);draw()}};
 const dc=P.dc=pc.createDataChannel('m',{negotiated:true,id:1});dc.onopen=()=>{ds(P,st());mark(P)};
-dc.onmessage=ev=>{let j;try{j=JSON.parse(ev.data)}catch(e){return}if(!j||j.t!=='w'||!M||M.pcs[u]!==P)return;P.nm=String(j.n||'').slice(0,30);P.mic=j.mic;P.cam=j.cam;P.sp=j.sp?1:0;if(P.sp&&P.mic)M.act=u;hand(u,!!j.hand,P.nm||nameOf(u));draw()};
+dc.onmessage=ev=>{let j;try{j=JSON.parse(ev.data)}catch(e){return}if(!j||j.t!=='w'||!M||M.pcs[u]!==P)return;P.nm=String(j.n||'').slice(0,30);P.mic=j.mic;P.cam=j.cam;P.sp=j.sp?1:0;scrIn(P,u,!!j.sc);if(P.sp&&P.mic)M.act=u;hand(u,!!j.hand,P.nm||nameOf(u));draw()};
 pc.onconnectionstatechange=()=>{if(!M||M.pcs[u]!==P)return;const s=pc.connectionState;lg('kết nối '+u+': '+s);if(s==='connected')mark(P);else if(s==='disconnected'){P.live=0;draw()}else if(s==='failed'){toast('Mất kết nối trực tiếp tới '+nameOf(u));fail(u)}else if(s==='closed')drop(u)};pc.oniceconnectionstatechange=()=>lg('ICE '+u+': '+pc.iceConnectionState);return P}
-async function offer(u){if(!M||M.pcs[u])return;const m=M,P=mk(u),pc=P.pc;P.role='o';P.t2=setTimeout(()=>{if(M&&M.pcs[u]===P&&!P.ack&&!P.live)toast(nameOf(u)+' chưa phản hồi tín hiệu họp. Kiểm tra message_context trên FreePBX (cả hai chiều)')},12000);try{await pc.setLocalDescription(await pc.createOffer());await xgather(pc);if(M!==m||m.pcs[u]!==P)return;await send(u,{t:'o',r:m.ext,d:pc.localDescription})}catch(e){lg('✗ offer '+u+': '+((e&&e.message)||'lỗi'));if(M===m&&m.pcs[u]===P)fail(u)}}
-async function onOffer(u,d){if(!M)return;if(M.pcs[u])drop(u);const m=M,P=mk(u),pc=P.pc;P.role='a';try{await pc.setRemoteDescription({type:'offer',sdp:d.sdp});await pc.setLocalDescription(await pc.createAnswer());await xgather(pc);if(M!==m||m.pcs[u]!==P)return;await send(u,{t:'a',r:m.ext,d:pc.localDescription})}catch(e){lg('✗ answer '+u+': '+((e&&e.message)||'lỗi'));if(M===m&&m.pcs[u]===P)fail(u)}}
+async function offer(u){if(!M||M.pcs[u])return;const m=M,P=mk(u),pc=P.pc;P.role='o';try{P.tx2=pc.addTransceiver(m.scr&&m.scr.getVideoTracks()[0]||'video',{direction:'sendrecv'});vp8(P.tx2)}catch(e){lg('không tạo được kênh chia sẻ màn hình: '+((e&&e.message)||'lỗi'))}P.t2=setTimeout(()=>{if(M&&M.pcs[u]===P&&!P.ack&&!P.live)toast(nameOf(u)+' chưa phản hồi tín hiệu họp. Kiểm tra message_context trên FreePBX (cả hai chiều)')},12000);try{await pc.setLocalDescription(await pc.createOffer());await xgather(pc);if(M!==m||m.pcs[u]!==P)return;await send(u,{t:'o',r:m.ext,d:pc.localDescription})}catch(e){lg('✗ offer '+u+': '+((e&&e.message)||'lỗi'));if(M===m&&m.pcs[u]===P)fail(u)}}
+async function onOffer(u,d){if(!M)return;if(M.pcs[u])drop(u);const m=M,P=mk(u),pc=P.pc;P.role='a';try{await pc.setRemoteDescription({type:'offer',sdp:d.sdp});scrAns(P);await pc.setLocalDescription(await pc.createAnswer());await xgather(pc);if(M!==m||m.pcs[u]!==P)return;await send(u,{t:'a',r:m.ext,d:pc.localDescription})}catch(e){lg('✗ answer '+u+': '+((e&&e.message)||'lỗi'));if(M===m&&m.pcs[u]===P)fail(u)}}
 function drop(u){const P=M&&M.pcs[u];if(!P)return;delete M.pcs[u];M.hq=M.hq.filter(x=>x!==u);clearTimeout(P.t);clearTimeout(P.t2);try{P.dc.close()}catch(e){}try{P.pc.close()}catch(e){}draw()}
 function fail(u){if(!M||!M.pcs[u])return;drop(u);retry(u)}
 function retry(u){const m=M;if(!m)return;m.tr[u]=(m.tr[u]||0)+1;if(m.tr[u]>3)return;setTimeout(()=>{if(M!==m||m.pcs[u])return;send(u,{t:'r',r:m.ext}).catch(()=>{})},3000*m.tr[u])}
 function tile(id){let t=M.tl[id];if(t)return t;const el=document.createElement('div');el.className='tl nt';
-el.innerHTML="<video autoplay playsinline muted></video><div class='av0'><b></b></div><div class='ld'><i></i><span>Đang kết nối…</span></div><div class='hd'>✋</div><div class='mi'></div><div class='nm'></div>";
+el.innerHTML="<video autoplay playsinline muted></video><div class='av0'><b></b></div><div class='ld'><i></i><span>Đang kết nối…</span></div><div class='hd'>✋</div><div class='mi'></div><div class='nm'></div><button class='fs' aria-label='Toàn màn hình'>"+ico('full',16)+"</button>";
 const v=el.firstChild;v.muted=true;if(id==='me')v.style.transform='scaleX(-1)';
-el.onclick=()=>{M.pin=M.pin===id?null:id;draw()};$('#mgr').appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('nt')));
+el.onclick=()=>{M.pin=M.pin===id?null:id;draw()};el.querySelector('.fs').onclick=ev=>{ev.stopPropagation();fsToggle(el)};el.ondblclick=()=>fsToggle(el);$('#mgr').appendChild(el);requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.remove('nt')));
 return M.tl[id]={el,v,s:null,k:'',m:null}}
 /* Bố cục: trả về {id:{x,y,w,h,pip?}} trong khung W x H */
 function lay(ids,sp,W,H){const g=8,o={},n=ids.length,land=W>=H,A=land?16/9:3/4;
@@ -832,12 +839,12 @@ o[r]={x:0,y:0,w:W,h:H};o.me={x:W-pw-12,y:H-ph-12,w:pw,h:ph,pip:1};return o}
 let b=null;for(let c=1;c<=n;c++){const r=Math.ceil(n/c),[w,h]=fit((W-g*(c-1))/c,(H-g*(r-1))/r,A);if(!b||w>b.w+.5)b={c,r,w,h}}
 ids.forEach((id,i)=>{const row=Math.floor(i/b.c),inRow=row===b.r-1?n-row*b.c:b.c,x0=(W-(inRow*b.w+(inRow-1)*g))/2,y0=(H-(b.r*b.h+(b.r-1)*g))/2;
 o[id]={x:x0+(i%b.c)*(b.w+g),y:y0+row*(b.h+g),w:b.w,h:b.h}});return o}
-function draw(){if(!M)return;const g=$('#mgr'),W=g.clientWidth,H=g.clientHeight,peers=Object.keys(M.pcs).sort((a,b)=>(M.hq.includes(b)-M.hq.includes(a))),ids=[...peers,'me'],n=ids.length;
+function draw(){if(!M)return;const g=$('#mgr'),W=g.clientWidth,H=g.clientHeight,peers=Object.keys(M.pcs).sort((a,b)=>(M.hq.includes(b)-M.hq.includes(a))),ids=[...peers,...peers.filter(u=>M.pcs[u].scr&&M.pcs[u].live).map(u=>'S:'+u),'me'],n=ids.length;
 Object.keys(M.tl).forEach(k=>{if(!ids.includes(k)){M.tl[k].el.remove();delete M.tl[k]}});
 if(M.pin&&!ids.includes(M.pin))M.pin=null;if(M.act&&!ids.includes(M.act))M.act=null;
-let sp=null;if(n>1&&M.lay!=='tile'){if(M.pin)sp=M.pin;else if(M.lay==='spot')sp=M.act||peers[0]}
+let sp=null;const sc0=ids.find(x=>x.charAt(1)===':');if(n>1&&M.lay!=='tile'){if(M.pin)sp=M.pin;else if(sc0)sp=sc0;else if(M.lay==='spot')sp=M.act||peers[0]}
 if(W>40&&H>40){const pos=lay(ids,sp,W,H);
-ids.forEach(id=>{const t=tile(id),L=id==='me',P=M.pcs[id],s=L?M.loc:P.st,p=pos[id],el=t.el,nm=L?'Bạn':(P.nm||nameOf(id)),mic=L?M.mic:P.mic,cam=L?M.cam:P.cam,spk=L?M.spk:P.sp;
+ids.forEach(id=>{const t=tile(id),L=id==='me',X=id.charAt(1)===':',u=X?id.slice(2):id,P=M.pcs[u],s=L?M.loc:(X?P.sst:P.st),p=pos[id],el=t.el,nm=L?'Bạn':X?((P.nm||nameOf(u))+' · màn hình'):(P.nm||nameOf(u)),mic=L?M.mic:X?1:P.mic,cam=L?M.cam:X?1:P.cam,spk=L?M.spk:X?0:P.sp;el.classList.toggle('scr',X);
 if(t.s!==s){t.v.srcObject=s;t.s=s;t.v.play().catch(()=>{})}
 el.classList.toggle('nov',!(s.getVideoTracks().length&&cam));el.classList.toggle('cn',!(L||P.live));el.classList.toggle('sp',!!(spk&&mic));
 el.classList.toggle('hand',M.hq.includes(id));el.classList.toggle('pip',!!p.pip);el.classList.toggle('sm',p.w<170);
@@ -847,14 +854,14 @@ el.style.left=Math.round(p.x)+'px';el.style.top=Math.round(p.y)+'px';el.style.wi
 ui(n,peers)}
 function ui(n,peers){const R=room(M.ext),ic=(id,k)=>{const e=$(id);if(e.dataset.k!==k){e.dataset.k=k;e.innerHTML=k==='mic'?ico('mic'):k==='micoff'?ico('micoff'):k==='cam'?ico('cam'):ico('camoff')}};
 ic('#mb_m',M.mic?'mic':'micoff');ic('#mb_c',M.cam?'cam':'camoff');$('#mb_m').classList.toggle('off',!M.mic);$('#mb_c').classList.toggle('off',!M.cam);
-$('#mb_h').classList.toggle('on',!!M.hand);$('#mb_p').classList.toggle('on',!!M.panOn);$('#mb_l').classList.toggle('on',M.lay!=='auto');
+$('#mb_h').classList.toggle('on',!!M.hand);$('#mb_s').classList.toggle('on',!!M.scr);$('#mshr').classList.toggle('on',!!M.scr);$('#mb_p').classList.toggle('on',!!M.panOn);$('#mb_l').classList.toggle('on',M.lay!=='auto');
 const live=1+peers.filter(u=>M.pcs[u].live).length;$('#mpc').textContent=live;
 $('#mtop').textContent=(R?R.name:'Cuộc họp')+' · '+live+' người';
 const mg=$('#mmsg');if(n===1){const w=((R&&R.mem)||[]).filter(x=>x!==me()).slice(0,3).map(nameOf).join(', ');mg.textContent='Chỉ có bạn trong phòng'+(w?'. Đang chờ '+w+' tham gia…':'. Đang đợi người khác vào…')+(Date.now()-M.t0>15000?' Nếu họ đã vào mà vẫn không thấy: mở Mọi người → Nhật ký kết nối, và kiểm tra SIP MESSAGE trên FreePBX.':'');mg.style.display='block'}else mg.style.display='none';
 if(M.panOn)pan(R,peers)}
 function pan(R,peers){const mem=((R&&R.mem)||[]).filter(x=>x!==me()),row=(id,nm,sub,mic,hd,dm)=>"<div class='pr"+(dm?' dm':'')+"'><div class='pa' style='background:"+col(id)+"'>"+esc((String(nm).trim()[0]||'?').toUpperCase())+"</div><div class='pt'><b>"+esc(nm)+"</b><small>"+sub+"</small></div><div class='pi'>"+(hd?'✋':'')+(mic===0?ico('micoff',18):'')+"</div></div>";
-const nmOf=u=>(M.pcs[u]&&M.pcs[u].nm)||nameOf(u);let h="<div class='ps'>Trong cuộc họp</div>"+row('me',(S.acc.name||me())+' (Bạn)','Bạn',M.mic?1:0,M.hand);
-peers.forEach(u=>{const P=M.pcs[u];h+=row(u,nmOf(u),P.live?'Số '+esc(u):'Đang kết nối…',P.live?(P.mic?1:0):1,M.hq.includes(u),!P.live)});
+const nmOf=u=>(M.pcs[u]&&M.pcs[u].nm)||nameOf(u);let h="<div class='ps'>Trong cuộc họp</div>"+row('me',(S.acc.name||me())+' (Bạn)','Bạn'+(M.scr?' · đang trình bày':''),M.mic?1:0,M.hand);
+peers.forEach(u=>{const P=M.pcs[u];h+=row(u,nmOf(u),P.live?'Số '+esc(u)+(P.scr?' · đang trình bày':''):'Đang kết nối…',P.live?(P.mic?1:0):1,M.hq.includes(u),!P.live)});
 const ab=mem.filter(u=>!M.pcs[u]);if(ab.length)h+="<div class='ps'>Chưa vào ("+ab.length+")</div>"+ab.map(u=>row(u,nameOf(u),'Số '+esc(u)+' · chưa vào phòng',1,0,1)).join('');
 $('#mpl').innerHTML=h;const e=$('#mlg'),t=(M.lg||[]).join('\n');if(e&&e.textContent!==t){e.textContent=t;e.scrollTop=e.scrollHeight}}
 function knock(u){if(!M||M.kn[u]||M.dn[u])return;M.kn[u]=1;const d=document.createElement('div');d.className='kc';
@@ -872,6 +879,7 @@ window.mAct=function(a){if(!M)return;
 if(a==='leave'){leave();return}
 if(a==='people'){M.panOn=!M.panOn;$('#mtg').classList.toggle('pan',M.panOn);draw();return}
 if(a==='invite'){invite();return}
+if(a==='scr'){if(M.scr)stopShare();else startShare();return}
 if(a==='lay'){M.lay=({auto:'tile',tile:'spot',spot:'auto'})[M.lay];M.pin=null;toast('Bố cục: '+({auto:'Tự động',tile:'Lưới',spot:'Tiêu điểm'})[M.lay]);draw();return}
 if(a==='mic'){M.mic=M.mic?0:1;if(M.aud)M.aud.enabled=!!M.mic;if(!M.mic)M.spk=0;if(call&&call.mtg&&sess){try{M.mic?sess.unmute({audio:true}):sess.mute({audio:true});call.mute=M.mic?0:1}catch(e){}}}
 else if(a==='cam'){if(!M.loc.getVideoTracks().length){toast('Không có camera');return}M.cam=M.cam?0:1;M.loc.getVideoTracks().forEach(t=>t.enabled=!!M.cam)}
@@ -883,10 +891,31 @@ function leave(){const m=M;if(!m)return;M=window.MESH=null;clearInterval(m.vt);c
 if(call&&call.mtg&&sess){try{sess.terminate()}catch(e){}}
 Object.keys(m.pcs).forEach(u=>send(u,{t:'l',r:m.ext,k:m.kx},1).catch(()=>{}));
 Object.values(m.pcs).forEach(P=>{clearTimeout(P.t);try{P.dc.close()}catch(e){}try{P.pc.close()}catch(e){}});
-m.loc.getTracks().forEach(t=>t.stop());if(m.aud)m.aud.stop();try{m.ac&&m.ac.close()}catch(e){}try{m.wl&&m.wl.release()}catch(e){}
+m.loc.getTracks().forEach(t=>t.stop());if(m.scr)m.scr.getTracks().forEach(t=>{try{t.stop()}catch(e){}});try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}if(m.aud)m.aud.stop();try{m.ac&&m.ac.close()}catch(e){}try{m.wl&&m.wl.release()}catch(e){}
 Object.values(m.tl).forEach(t=>t.el.remove());$('#mkn').innerHTML='';$('#mtg').classList.remove('on','pan');if(cur==='room')vRoom()}
 window.parseMem=v=>[...new Set(String(v||'').split(',').map(s=>s.trim()).filter(s=>/^[A-Za-z0-9._-]{1,30}$/.test(s)))].slice(0,12);
 window.editMem=function(i){const R=(S.rooms||[])[i];if(!R)return;const v=prompt('Số máy lẻ muốn luôn tìm trong phòng này (không bắt buộc, cách nhau dấu phẩy):',(R.mem||[]).join(','));if(v===null)return;R.mem=parseMem(v);save();if(cur==='room')vRoom()};
+/* ----- Chia sẻ màn hình (kiểu Google Meet) -----
+Mỗi kết nối trực tiếp có thêm một m-line video thứ hai dành riêng cho màn hình: bật/tắt chỉ cần replaceTrack, không phải đàm phán lại qua SIP MESSAGE.
+Người nhận biết đó là màn hình nhờ vị trí m-line (vmid) và cờ sc trong kênh dữ liệu. */
+function vmid(pc,n){try{const d=pc.remoteDescription||pc.localDescription,a=d.sdp.split(/\r?\nm=/).slice(1).filter(x=>/^video /.test(x)).map(x=>(x.match(/^a=mid:(\S+)/m)||[])[1]);return a[n]}catch(e){}}
+function vp8(tr){try{const c=RTCRtpSender.getCapabilities('video').codecs,f=c.filter(x=>/^video\/(VP8|rtx)$/i.test(x.mimeType));if(f.some(x=>/vp8/i.test(x.mimeType)))tr.setCodecPreferences(f)}catch(e){}}
+function scrAns(P){try{const pc=P.pc,mid=vmid(pc,1);if(mid==null)return;const tr=pc.getTransceivers().find(t=>t.mid===mid);if(!tr)return;tr.direction='sendrecv';P.tx2=tr;vp8(tr);if(M&&M.scr){const t=M.scr.getVideoTracks()[0];if(t)tr.sender.replaceTrack(t).catch(()=>{})}}catch(e){lg('✗ kênh màn hình '+P.u+': '+((e&&e.message)||'lỗi'))}}
+function tune(P){try{const s=P.tx2&&P.tx2.sender;if(!s||!s.track||!M)return;const n=Math.max(1,Object.values(M.pcs).filter(x=>x.live).length),p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];p.encodings[0].maxBitrate=Math.round(Math.max(5e5,Math.min(2e6,4e6/n)));p.encodings[0].maxFramerate=15;p.degradationPreference='maintain-resolution';s.setParameters(p).catch(()=>{})}catch(e){}}
+function scrIn(P,u,on){const was=P.scr;P.scr=on?1:0;if(on&&!was){M.pin=null;const n=P.nm||nameOf(u);if(M.scr){stopShare(1);toast(n+' đã bắt đầu trình bày, bạn đã dừng chia sẻ')}else toast(n+' đang chia sẻ màn hình')}}
+async function startShare(){const m=M;if(!m||m.scr||m.sb)return;
+if(!SCR_OK){toast('Trình duyệt này chưa hỗ trợ chia sẻ màn hình (thường chỉ có trên máy tính, và cần https)');return}
+m.sb=1;let dm;try{dm=await navigator.mediaDevices.getDisplayMedia({video:{width:{max:1920},height:{max:1080},frameRate:{ideal:15,max:30}},audio:false})}catch(e){m.sb=0;if(e&&e.name!=='NotAllowedError'&&e.name!=='AbortError')toast('Không chia sẻ được màn hình: '+(e.message||e.name));return}
+m.sb=0;const t=dm.getVideoTracks()[0];if(M!==m||!t){dm.getTracks().forEach(x=>x.stop());return}
+try{t.contentHint='detail'}catch(e){}
+t.addEventListener('ended',()=>{if(M===m&&m.scr===dm)stopShare()});
+m.scr=dm;m.pin=null;lg('bắt đầu chia sẻ màn hình');
+Object.values(m.pcs).forEach(P=>{if(P.tx2)P.tx2.sender.replaceTrack(t).then(()=>tune(P)).catch(e=>lg('✗ gửi màn hình tới '+P.u+': '+((e&&e.message)||'lỗi')));ds(P,st())});
+toast('Đang chia sẻ màn hình cho mọi người');draw()}
+function stopShare(q){const m=M;if(!m||!m.scr)return;const s=m.scr;m.scr=null;s.getTracks().forEach(t=>{try{t.stop()}catch(e){}});
+Object.values(m.pcs).forEach(P=>{try{if(P.tx2)P.tx2.sender.replaceTrack(null).catch(()=>{})}catch(e){}ds(P,st())});
+lg('dừng chia sẻ màn hình');if(!q)toast('Đã dừng chia sẻ màn hình');draw()}
+function fsToggle(el){try{if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}else{const f=el.requestFullscreen||el.webkitRequestFullscreen;if(f)f.call(el)}}catch(e){}}
 async function media(){const V={width:{ideal:640},height:{ideal:360},frameRate:{ideal:24}};
 for(const c of [{audio:true,video:V},{audio:false,video:V},{audio:true,video:false}]){try{return await navigator.mediaDevices.getUserMedia(c)}catch(e){}}return new MediaStream()}
 window.joinMeet=async function(i){const R=(S.rooms||[])[i];if(!R||J)return;
