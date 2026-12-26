@@ -1,0 +1,202 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CallMonitor | VoIP Quality Monitoring</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-icon">◉</div>
+                <div>
+                    <h2>CallMonitor</h2>
+                    <span>VoIP QUALITY SYSTEM</span>
+                </div>
+            </div>
+
+            <div class="menu-label">MAIN MENU</div>
+            <nav>
+                <button class="nav-link active" data-target="overview">▦ <span>Tổng quan</span></button>
+                <button class="nav-link" data-target="live">◉ <span>Cuộc gọi trực tiếp</span></button>
+                <button class="nav-link" data-target="history">◷ <span>Lịch sử cuộc gọi</span></button>
+                <button class="nav-link" data-target="reports">▥ <span>Báo cáo QoS</span></button>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="server-status">
+                    <span class="status-dot" id="sidebar-status-dot"></span>
+                    <div>
+                        <strong id="sidebar-status">Đang kết nối</strong>
+                        <small>CallMonitor API</small>
+                    </div>
+                </div>
+                <div class="version">CALLMONITOR · VERSION 1.0</div>
+            </div>
+        </aside>
+
+        <main class="main">
+            <header class="topbar">
+                <div>
+                    <div class="breadcrumb">MONITORING SYSTEM / <span id="breadcrumb-page">OVERVIEW</span></div>
+                    <h1 id="page-title">Tổng quan hệ thống</h1>
+                </div>
+                <div class="topbar-right">
+                    <span class="live-indicator"><i></i> LIVE MONITORING</span>
+                    <div class="clock" id="current-time">--:--:--</div>
+                </div>
+            </header>
+
+            <div class="content">
+                <section class="page-section active" id="overview">
+                    <div class="section-heading">
+                        <div>
+                            <h2>Network Overview</h2>
+                            <p>Tổng quan hoạt động hệ thống giám sát cuộc gọi VoIP.</p>
+                        </div>
+                        <span class="update-label">Cập nhật tự động</span>
+                    </div>
+
+                    <div class="stats-grid">
+                        <article class="stat-card">
+                            <div class="stat-top"><span>TỔNG CUỘC GỌI</span><span class="stat-icon blue">▤</span></div>
+                            <strong id="total-calls">--</strong>
+                            <small>Tổng số bản ghi lịch sử</small>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-top"><span>ĐANG DIỄN RA</span><span class="stat-icon cyan">◉</span></div>
+                            <strong id="active-calls">--</strong>
+                            <small>Cuộc gọi hiện tại</small>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-top"><span>ĐÃ TRẢ LỜI</span><span class="stat-icon green">✓</span></div>
+                            <strong id="answered-calls">--</strong>
+                            <small>Kết quả ANSWERED</small>
+                        </article>
+                        <article class="stat-card">
+                            <div class="stat-top"><span>BÁO CÁO QOS</span><span class="stat-icon purple">▥</span></div>
+                            <strong id="qos-reports">--</strong>
+                            <small>Cuộc gọi có dữ liệu QoS</small>
+                        </article>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div><h3>Cuộc gọi đang diễn ra</h3><p>Trạng thái cuộc gọi được thu thập từ Asterisk AMI.</p></div>
+                            <span class="tag tag-blue">REAL-TIME</span>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>CALL ID</th><th>CALLER</th><th>CALLEE</th><th>TRẠNG THÁI</th><th>BRIDGE ID</th></tr></thead>
+                                <tbody id="overview-active-body"><tr><td colspan="5" class="empty">Đang tải dữ liệu...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div><h3>Cuộc gọi gần đây</h3><p>Các cuộc gọi mới nhất trong lịch sử.</p></div>
+                            <button class="text-button" data-target="history">Xem tất cả →</button>
+                        </div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>THỜI GIAN</th><th>CALLER</th><th>CALLEE</th><th>THỜI LƯỢNG</th><th>KẾT QUẢ</th></tr></thead>
+                                <tbody id="overview-history-body"><tr><td colspan="5" class="empty">Đang tải dữ liệu...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="page-section" id="live">
+                    <div class="section-heading">
+                        <div><h2>Live Call Monitoring</h2><p>Theo dõi cuộc gọi và các thông số chất lượng theo từng channel.</p></div>
+                        <span class="update-label">Chu kỳ cập nhật: 2 giây</span>
+                    </div>
+                    <div class="stats-grid compact">
+                        <article class="stat-card"><div class="stat-top"><span>ACTIVE CALLS</span></div><strong id="live-active-count">0</strong><small>Cuộc gọi đang hoạt động</small></article>
+                        <article class="stat-card"><div class="stat-top"><span>ACTIVE CHANNELS</span></div><strong id="live-channel-count">0</strong><small>Số channel có QoS</small></article>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><div><h3>Danh sách cuộc gọi</h3><p>Dữ liệu từ AMI Collector.</p></div><span class="tag tag-blue">LIVE</span></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>CALL ID</th><th>CALLER</th><th>CALLEE</th><th>TRẠNG THÁI</th><th>CHANNELS</th></tr></thead>
+                                <tbody id="live-calls-body"><tr><td colspan="5" class="empty">Không có cuộc gọi đang diễn ra.</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><div><h3>Live QoS Statistics</h3><p>Thông số mới nhất trên từng channel PJSIP.</p></div></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>CHANNEL</th><th>CODEC</th><th>RX JITTER</th><th>TX JITTER</th><th>RTT</th><th>RX LOSS</th><th>TX LOSS</th><th>UPTIME</th></tr></thead>
+                                <tbody id="live-qos-body"><tr><td colspan="8" class="empty">Đang chờ dữ liệu QoS...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="page-section" id="history">
+                    <div class="section-heading">
+                        <div><h2>Call History</h2><p>Tra cứu các cuộc gọi đã kết thúc.</p></div>
+                    </div>
+                    <div class="filter-bar">
+                        <input id="filter-extension" type="text" placeholder="Lọc theo Extension (VD: 100)">
+                        <select id="filter-result">
+                            <option value="">Tất cả kết quả</option>
+                            <option value="ANSWERED">ANSWERED</option>
+                            <option value="BUSY">BUSY</option>
+                            <option value="NO_ANSWER">NO_ANSWER</option>
+                            <option value="NOANSWER">NOANSWER</option>
+                        </select>
+                        <button id="apply-filter" class="primary-button">Lọc dữ liệu</button>
+                        <button id="reset-filter" class="secondary-button">Đặt lại</button>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><div><h3>Danh sách lịch sử</h3><p id="history-count">Đang tải...</p></div></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>THỜI GIAN</th><th>CALLER</th><th>CALLEE</th><th>THỜI LƯỢNG</th><th>SETUP</th><th>KẾT QUẢ</th><th>CALL ID</th></tr></thead>
+                                <tbody id="history-body"><tr><td colspan="7" class="empty">Đang tải dữ liệu...</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="page-section" id="reports">
+                    <div class="section-heading">
+                        <div><h2>QoS Analysis Reports</h2><p>Thống kê chất lượng dịch vụ theo từng cuộc gọi và channel.</p></div>
+                    </div>
+
+                    <div class="filter-bar">
+                        <select id="report-call-select">
+                            <option value="">Tất cả cuộc gọi có báo cáo</option>
+                        </select>
+
+                        <select id="report-sort-select">
+                            <option value="newest">Cuộc gọi mới nhất trước</option>
+                            <option value="oldest">Cuộc gọi cũ nhất trước</option>
+                        </select>
+
+                        <button id="apply-report-filter" class="primary-button">Xem báo cáo</button>
+                    </div>
+
+                    <div id="reports-container">
+                        <div class="empty-panel">Đang tải báo cáo QoS...</div>
+                    </div>
+                </section>
+
+                <footer>
+                    <span>CallMonitor – VoIP Quality Monitoring System</span>
+                    <span id="last-updated">Đang khởi tạo...</span>
+                </footer>
+            </div>
+        </main>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
